@@ -26,13 +26,17 @@ async function siteOrigin() {
   return `${proto}://${host}`;
 }
 
-function translate(message: string, status?: number): string {
+function translate(message: string, status?: number, kind: "auth" | "code" = "auth"): string {
+  // Ruwe fout in de serverlogs (Vercel → Logs), zonder wachtwoorden of e-mail
+  console.error("[auth]", kind, status, message);
+  if (/invalid api key|no api key|jwt|apikey/i.test(message) || status === 401)
+    return "De app is niet goed verbonden met Supabase (adres of sleutel in Vercel klopt niet).";
   if (status === 429 || /rate limit|too many/i.test(message)) return "Te veel pogingen. Wacht even en probeer opnieuw.";
   if (/invalid login credentials/i.test(message)) return "E-mailadres of wachtwoord klopt niet.";
   if (/email not confirmed/i.test(message)) return "Bevestig eerst je e-mailadres via de link in je mailbox.";
   if (/password should be at least|weak password/i.test(message)) return `Kies een sterker wachtwoord (minstens ${MIN_PASSWORD} tekens).`;
   if (/already registered|already exists/i.test(message)) return "Er bestaat al een account met dit e-mailadres. Log in of herstel je wachtwoord.";
-  if (/expired|invalid/i.test(message)) return "Deze code is ongeldig of verlopen. Vraag een nieuwe aan.";
+  if (kind === "code" && /expired|invalid/i.test(message)) return "Deze code is ongeldig of verlopen. Vraag een nieuwe aan.";
   return "Er ging iets mis. Probeer het later opnieuw.";
 }
 
@@ -120,6 +124,6 @@ export async function verifyLoginCode(_prev: AuthState, formData: FormData): Pro
 
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
-  if (error) return { codeFor: email, error: translate(error.message, error.status) };
+  if (error) return { codeFor: email, error: translate(error.message, error.status, "code") };
   redirect(next);
 }
