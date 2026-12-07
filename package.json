@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "test:rls": "bash scripts/test-db.sh",
     "db:shell": "bash scripts/test-db.sh --shell",
-    "db:types": "supabase gen types typescript --project-id visapgqphtusvknrnmns --schema public > lib/supabase/database.types.ts"
+    "db:types": "supabase gen types typescript --project-id visapgqphtusvknrnmns --schema public > lib/supabase/database.types.ts",
+    "db:setup-sql": "bash scripts/build-setup-sql.sh"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

@@ -13,6 +13,16 @@ function isPublic(pathname: string) {
 
 /** Ververst de Supabase-sessie en stuurt niet-ingelogde bezoekers naar /login. */
 export async function updateSession(request: NextRequest) {
+  // Valt een e-maillink terug op de Site URL (redirect-URL niet toegelaten),
+  // dan komt de ?code= op een gewone pagina: stuur door naar /auth/confirm.
+  const code = request.nextUrl.searchParams.get("code");
+  if (code && !request.nextUrl.pathname.startsWith("/auth/")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/confirm";
+    url.search = `?code=${encodeURIComponent(code)}`;
+    return NextResponse.redirect(url);
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient<Database>(supabaseUrl(), supabasePublishableKey(), {

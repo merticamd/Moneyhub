@@ -29,6 +29,15 @@ npx supabase start
 RLS_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres npx vitest run --config vitest.rls.config.mts
 ```
 
+## Snelle installatie (één gebruiker)
+
+1. Supabase → **SQL Editor** → **New query** → plak de volledige inhoud van
+   `supabase/setup/alles-in-een.sql` → **Run**. Dit maakt alle tabellen,
+   beveiliging en opslag aan, en sluit registratie na het eerste account.
+   (Na een wijziging aan de migraties: `npm run db:setup-sql`.)
+2. Supabase → **Authentication → Users → Add user → Create new user**, met
+   **Auto Confirm User** aangevinkt.
+
 ## Supabase instellen (eenmalig)
 
 1. **Migraties toepassen.** Kies een van deze manieren:
