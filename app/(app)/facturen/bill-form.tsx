@@ -12,7 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isValidIban, isValidStructuredRef } from "@/lib/belgian";
 import { FREQUENCY_LABELS } from "@/lib/recurring";
-import { CATEGORIES, FREQUENCIES } from "@/lib/types";
+import { FREQUENCIES } from "@/lib/types";
+import { CategoryPicker } from "@/components/category-picker";
 import { cn } from "@/lib/utils";
 import { deleteBill, saveBill, type BillFormState } from "./actions";
 
@@ -75,10 +76,12 @@ function Field({
 export function BillForm({
   initial,
   writable,
+  categories,
   startRecurring = false,
 }: {
   initial: BillFormValues;
   writable: boolean;
+  categories: string[];
   startRecurring?: boolean;
 }) {
   const [state, action, pending] = useActionState<BillFormState, FormData>(saveBill, {});
@@ -131,29 +134,7 @@ export function BillForm({
             </Field>
           </div>
 
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1.5 text-sm font-semibold">Categorie</legend>
-            <input type="hidden" name="category" value={category} />
-            <div className="flex flex-wrap gap-2">
-              {CATEGORIES.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  aria-pressed={category === c}
-                  onClick={() => setCategory(c)}
-                  className={cn(
-                    "h-11 rounded-full border-[1.5px] px-3.5 text-sm font-medium",
-                    category === c
-                      ? "border-primary bg-secondary text-secondary-foreground"
-                      : "border-input bg-card text-foreground",
-                  )}
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
-            {e.category ? <p className="text-destructive text-[13px]">{e.category}</p> : null}
-          </fieldset>
+          <CategoryPicker categories={categories} value={category} onChange={setCategory} error={e.category} />
 
           <Field id="structured_ref" label="Mededeling" warning={refWarning(ref)} hint="Gestructureerd (+++123/4567/89012+++) of vrij">
             <div className="flex items-center gap-1">

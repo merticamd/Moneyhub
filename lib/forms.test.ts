@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseBillInput, parseFolderName, parseIncomeInput, parseOptionalAmount, parseRecurringInput } from "./forms";
+import { parseBillInput, parseCategoryName, parseFolderName, parseIncomeInput, parseOptionalAmount, parseRecurringInput } from "./forms";
 
 const valid = {
   name: " Elektriciteit & gas ",
@@ -33,7 +33,7 @@ describe("parseBillInput", () => {
   });
 
   it("verplichte velden", () => {
-    const r = parseBillInput({ name: "", amount: "abc", due_date: "31/02/2026", category: "Snoep" });
+    const r = parseBillInput({ name: "", amount: "abc", due_date: "31/02/2026", category: "x".repeat(41) });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(Object.keys(r.errors).sort()).toEqual(["amount", "category", "due_date", "name"]);
@@ -75,6 +75,17 @@ describe("kleine helpers", () => {
     expect(parseOptionalAmount("")).toEqual({ ok: true, value: null });
     expect(parseOptionalAmount("1.200,00")).toEqual({ ok: true, value: "1200.00" });
     expect(parseOptionalAmount("x")).toEqual({ ok: false });
+  });
+
+  it("parseCategoryName", () => {
+    expect(parseCategoryName("  Kinderen   school ")).toEqual({ ok: true, name: "Kinderen school" });
+    expect(parseCategoryName(" ")).toMatchObject({ ok: false });
+    expect(parseCategoryName("x".repeat(41))).toMatchObject({ ok: false });
+  });
+
+  it("eigen categorie in een factuur", () => {
+    const r = parseBillInput({ ...valid, category: "Hobby" });
+    expect(r.ok && r.data.category).toBe("Hobby");
   });
 
   it("parseFolderName", () => {

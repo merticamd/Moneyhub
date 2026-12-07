@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { getCategoryNames } from "@/lib/data/categories";
 import { isUuid } from "@/lib/actions";
 import { getBillTemplate } from "@/lib/data/recurring";
 import { canWrite } from "@/lib/household";
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: "Vaste kost" };
 async function EditTemplate({ params }: { params: PageProps<"/vaste-kosten/[id]">["params"] }) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const { ctx, template: t } = await getBillTemplate(id);
+  const [{ ctx, template: t }, categories] = await Promise.all([getBillTemplate(id), getCategoryNames()]);
   if (!t) notFound();
   return (
     <>
@@ -25,6 +26,7 @@ async function EditTemplate({ params }: { params: PageProps<"/vaste-kosten/[id]"
         ) : null}
       </div>
       <TemplateForm
+        categories={categories}
         writable={canWrite(ctx.household.role)}
         initial={{
           kind: "bill",

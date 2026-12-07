@@ -508,3 +508,75 @@ describe("Visa-markering", () => {
     expect(await rowCount(userB, "update bills set via_visa = true where id = $1", [ids.bills])).toBe(0);
   });
 });
+
+describe("categorieën", () => {
+  const catId = async (hid: string, name: string) =>
+    (await db.query("select id from bill_categories where household_id = $1 and name = $2", [hid, name])).rows[0]?.id as
+      | string
+      | undefined;
+
+  it("registratie maakt de standaardcategorieën aan", async () => {
+    const names = await as(userA, async (c) =>
+      (await c.query<{ name: string }>("select name from bill_categories where household_id = $1", [householdA])).rows.map(
+        (r) => r.name,
+      ),
+    );
+    expect(names).toContain("Abonnementen");
+    expect(names).toContain("Overig");
+  });
+
+  it("B ziet en wijzigt de categorieën van A niet", async () => {
+    expect(await rowCount(userB, "select 1 from bill_categories where household_id = $1", [householdA])).toBe(0);
+    expect(await rowCount(userB, "update bill_categories set name = 'X' where household_id = $1", [householdA])).toBe(0);
+    expect(await rowCount(userB, "delete from bill_categories where household_id = $1", [householdA])).toBe(0);
+    await expectDenied(userB, "insert into bill_categories (household_id, name) values ($1, 'Hack')", [householdA]);
+  });
+
+  it("B kan de RPC's niet gebruiken op een categorie van A", async () => {
+    const id = await catId(householdA, "Wonen");
+    await expect(as(userB, (c) => c.query("select rename_bill_category($1, 'X')", [id]))).rejects.toThrow(/Onbekende/);
+    await expect(as(userB, (c) => c.query("select delete_bill_category($1)", [id]))).rejects.toThrow(/Onbekende/);
+  });
+
+  it("hernoemen past facturen en vaste kosten mee aan", async () => {
+    const id = await catId(householdA, "Wonen");
+    await as(userA, async (c) => {
+      await c.query("select rename_bill_category($1, 'Huis')", [id]);
+      const bill = await c.query("select category from bills where id = $1", [ids.bills]);
+      const tpl = await c.query("select category from recurring_bills where id = $1", [ids.recurring_bills]);
+      expect(bill.rows[0].category).toBe("Huis");
+      expect(tpl.rows[0].category).toBe("Huis");
+    });
+  });
+
+  it("verwijderen zet facturen op Overig", async () => {
+    const id = await catId(householdA, "Wonen");
+    await as(userA, async (c) => {
+      await c.query("select delete_bill_category($1)", [id]);
+      const bill = await c.query("select category from bills where id = $1", [ids.bills]);
+      expect(bill.rows[0].category).toBe("Overig");
+      expect((await c.query("select 1 from bill_categories where id = $1", [id])).rowCount).toBe(0);
+    });
+  });
+
+  it("Overig kan niet verwijderd of hernoemd worden", async () => {
+    const id = await catId(householdA, "Overig");
+    await expect(as(userA, (c) => c.query("select delete_bill_category($1)", [id]))).rejects.toThrow(/Overig/);
+    await expect(as(userA, (c) => c.query("select rename_bill_category($1, 'X')", [id]))).rejects.toThrow(/Overig/);
+    expect(await rowCount(userA, "delete from bill_categories where id = $1", [id])).toBe(0);
+  });
+
+  it("dubbele naam (hoofdletters negeren) wordt geweigerd", async () => {
+    await expect(
+      as(userA, (c) => c.query("insert into bill_categories (household_id, name) values ($1, 'abonnementen')", [householdA])),
+    ).rejects.toThrow(/duplicate|unique/);
+  });
+
+  it("een eigen categorie kan op een factuur", async () => {
+    await as(userA, async (c) => {
+      await c.query("insert into bill_categories (household_id, name) values ($1, 'Kinderen')", [householdA]);
+      const r = await c.query("update bills set category = 'Kinderen' where id = $1", [ids.bills]);
+      expect(r.rowCount).toBe(1);
+    });
+  });
+});

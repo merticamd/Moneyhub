@@ -96,6 +96,38 @@ export type Database = {
           },
         ]
       }
+      bill_categories: {
+        Row: {
+          id: string
+          household_id: string
+          name: string
+          sort_order: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          household_id: string
+          name: string
+          sort_order?: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          household_id?: string
+          name?: string
+          sort_order?: number
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_categories_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       calendar_feeds: {
         Row: {
           id: string
@@ -717,6 +749,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_bill_category: { Args: { p_id: string }; Returns: undefined }
       ical_feed: {
         Args: { p_token: string }
         Returns: {
@@ -733,6 +766,7 @@ export type Database = {
         Args: { hid: string; min_role?: string }
         Returns: boolean
       }
+      rename_bill_category: { Args: { p_id: string; p_name: string }; Returns: undefined }
       period_of: { Args: { d: string }; Returns: string }
       random_token: { Args: never; Returns: string }
       shares_household_with: { Args: { other: string }; Returns: boolean }

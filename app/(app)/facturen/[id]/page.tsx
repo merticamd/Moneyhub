@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { DueBadge } from "@/components/due-badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getCategoryNames } from "@/lib/data/categories";
 import { isUuid } from "@/lib/actions";
 import { getBill } from "@/lib/data/queries";
 import { formatDate, todayInBrussels } from "@/lib/dates";
@@ -20,7 +21,7 @@ export const metadata: Metadata = { title: "Factuur" };
 async function EditBill({ params }: { params: PageProps<"/facturen/[id]">["params"] }) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const { ctx, bill } = await getBill(id);
+  const [{ ctx, bill }, categories] = await Promise.all([getBill(id), getCategoryNames()]);
   if (!bill) notFound();
   const st = dueStatus(bill, todayInBrussels());
 
@@ -50,6 +51,7 @@ async function EditBill({ params }: { params: PageProps<"/facturen/[id]">["param
         </p>
       ) : null}
       <BillForm
+        categories={categories}
         writable={canWrite(ctx.household.role)}
         initial={{
           id: bill.id,

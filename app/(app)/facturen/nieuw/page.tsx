@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { getCategoryNames } from "@/lib/data/categories";
 import { todayInBrussels } from "@/lib/dates";
 import { canWrite, requireSessionContext } from "@/lib/household";
 import { BillForm } from "../bill-form";
@@ -10,10 +11,11 @@ export const metadata: Metadata = { title: "Nieuwe factuur" };
 
 async function NewBill({ searchParams }: { searchParams: PageProps<"/facturen/nieuw">["searchParams"] }) {
   const sp = await searchParams;
-  const ctx = await requireSessionContext();
+  const [ctx, categories] = await Promise.all([requireSessionContext(), getCategoryNames()]);
   return (
     <BillForm
       writable={canWrite(ctx.household.role)}
+      categories={categories}
       startRecurring={sp.vast === "1"}
       initial={{
         name: "",

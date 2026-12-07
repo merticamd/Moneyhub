@@ -1,7 +1,7 @@
 import { formatIban, formatStructuredRef, isValidIban, isValidStructuredRef, normalizeIban } from "./belgian";
 import { isValidPeriod, parseDate, periodOf } from "./dates";
 import { centsToDecimal, parseAmount } from "./money";
-import { CATEGORIES, FREQUENCIES, type Category, type Frequency } from "./types";
+import { FREQUENCIES, type Frequency } from "./types";
 
 export type FieldErrors = Record<string, string>;
 
@@ -12,7 +12,7 @@ export type BillInput = {
   amount: string; // numeric als string, bv. "185.00"
   due_date: string;
   invoice_date: string | null;
-  category: Category;
+  category: string;
   structured_ref: string | null;
   iban: string | null;
   note: string | null;
@@ -43,8 +43,8 @@ export function parseBillInput(src: Record<string, unknown>): Result<BillInput> 
   const invoice = invoiceRaw ? parseDate(invoiceRaw) : null;
   if (invoiceRaw && !invoice) errors.invoice_date = "Kies een geldige factuurdatum.";
 
-  const categoryRaw = get(src, "category") || "Overig";
-  const category = (CATEGORIES as readonly string[]).includes(categoryRaw) ? (categoryRaw as Category) : null;
+  const categoryParsed = parseCategoryName(get(src, "category") || "Overig");
+  const category = categoryParsed.ok ? categoryParsed.name : null;
   if (!category) errors.category = "Kies een categorie.";
 
   const refRaw = get(src, "structured_ref");
@@ -154,6 +154,14 @@ export function parseOptionalAmount(raw: string): { ok: true; value: string | nu
   if (raw.trim() === "") return { ok: true, value: null };
   const cents = parseAmount(raw);
   return cents === null ? { ok: false } : { ok: true, value: centsToDecimal(cents) };
+}
+
+/** Naam van een categorie: verplicht, max. 40 tekens, spaties opgeschoond. */
+export function parseCategoryName(raw: string): { ok: true; name: string } | { ok: false; error: string } {
+  const name = raw.trim().replace(/\s+/g, " ");
+  if (!name) return { ok: false, error: "Geef de categorie een naam." };
+  if (name.length > 40) return { ok: false, error: "Maximaal 40 tekens." };
+  return { ok: true, name };
 }
 
 export function parseFolderName(raw: string): { ok: true; name: string } | { ok: false; error: string } {

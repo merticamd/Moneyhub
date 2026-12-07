@@ -20,6 +20,7 @@ async function EditIncomeTemplate({ params }: { params: PageProps<"/vaste-kosten
     <>
       <h1 className="truncate pt-2 text-2xl font-semibold">{t.description}</h1>
       <TemplateForm
+        categories={[]}
         writable={canWrite(ctx.household.role)}
         initial={{
           kind: "income",

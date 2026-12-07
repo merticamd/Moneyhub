@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FREQUENCY_LABELS } from "@/lib/recurring";
-import { CATEGORIES, FREQUENCIES } from "@/lib/types";
+import { FREQUENCIES } from "@/lib/types";
+import { CategoryPicker } from "@/components/category-picker";
 import { cn } from "@/lib/utils";
 import { deleteTemplate, resumeTemplate, saveTemplate, stopTemplate, type TemplateFormState } from "./actions";
 
@@ -38,7 +39,15 @@ function Err({ msg }: { msg?: string }) {
   return msg ? <p className="text-destructive text-[13px]">{msg}</p> : null;
 }
 
-export function TemplateForm({ initial, writable }: { initial: TemplateValues; writable: boolean }) {
+export function TemplateForm({
+  initial,
+  writable,
+  categories,
+}: {
+  initial: TemplateValues;
+  writable: boolean;
+  categories: string[];
+}) {
   const [state, action, pending] = useActionState<TemplateFormState, FormData>(saveTemplate, {});
   const v = { ...initial, ...state.values } as TemplateValues & Record<string, string>;
   const e = state.errors ?? {};
@@ -118,26 +127,7 @@ export function TemplateForm({ initial, writable }: { initial: TemplateValues; w
 
           {isBill ? (
             <>
-              <fieldset className="flex flex-col gap-2">
-                <legend className="mb-1.5 text-sm font-semibold">Categorie</legend>
-                <input type="hidden" name="category" value={category} />
-                <div className="flex flex-wrap gap-2">
-                  {CATEGORIES.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      aria-pressed={category === c}
-                      onClick={() => setCategory(c)}
-                      className={cn(
-                        "h-11 rounded-full border-[1.5px] px-3.5 text-sm font-medium",
-                        category === c ? "border-primary bg-secondary text-secondary-foreground" : "border-input bg-card",
-                      )}
-                    >
-                      {c}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
+              <CategoryPicker categories={categories} value={category} onChange={setCategory} />
               <SwitchRow
                 name="amount_is_estimate"
                 title="Variabel bedrag (schatting)"
