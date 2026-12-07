@@ -1,8 +1,10 @@
-import { ChevronRight, FileText, Folder, Lock, Paperclip, Search } from "lucide-react";
+import { ChevronRight, FileText, Folder, ImageIcon, Lock, Paperclip, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { DocumentDelete } from "@/components/document-delete";
+import { DocumentUpload } from "@/components/document-upload";
 import { DueBadge } from "@/components/due-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isUuid } from "@/lib/actions";
@@ -217,29 +219,45 @@ async function DocumentsTab({ sp }: { sp: SP }) {
       {documents.length > 0 ? (
         <ul className="bg-card overflow-hidden rounded-2xl border">
           {documents.map((d, i) => (
-            <li key={d.id} className={cn("flex items-center gap-3 px-4 py-3", i > 0 && "border-t")}>
-              <span className="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-xl">
-                <FileText className="size-[18px]" aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-semibold">{d.title}</span>
-                <span className="text-muted-foreground block truncate text-xs">
-                  {[
-                    d.document_date ? formatDate(d.document_date) : null,
-                    q && d.folder_id ? folderName.get(d.folder_id) : null,
-                    d.valid_until ? `geldig tot ${formatDate(d.valid_until)}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+            <li key={d.id} className={cn("flex items-center gap-1 pr-2", i > 0 && "border-t")}>
+              <a
+                href={`/api/documenten/${d.id}`}
+                target="_blank"
+                rel="noopener"
+                className="hover:bg-accent/50 flex min-w-0 flex-1 items-center gap-3 py-3 pl-4"
+              >
+                <span className="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-xl">
+                  {d.mime_type?.startsWith("image/") ? (
+                    <ImageIcon className="size-[18px]" aria-hidden="true" />
+                  ) : (
+                    <FileText className="size-[18px]" aria-hidden="true" />
+                  )}
                 </span>
-              </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold">{d.title}</span>
+                  <span className="text-muted-foreground block truncate text-xs">
+                    {[
+                      d.document_date ? formatDate(d.document_date) : null,
+                      q && d.folder_id ? folderName.get(d.folder_id) : null,
+                      d.valid_until ? `geldig tot ${formatDate(d.valid_until)}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || "Tik om te openen"}
+                  </span>
+                </span>
+              </a>
+              {writable ? <DocumentDelete id={d.id} title={d.title} /> : null}
             </li>
           ))}
         </ul>
       ) : (folderId && current) || q ? (
         <p className="bg-card text-muted-foreground rounded-2xl border p-6 text-center text-sm">
-          {q ? `Geen documenten gevonden voor “${q}”.` : "Nog geen documenten in deze map. Uploaden komt in een volgende fase."}
+          {q ? `Geen documenten gevonden voor “${q}”.` : "Nog geen documenten in deze map."}
         </p>
+      ) : null}
+
+      {writable && !q && (current || !folderId) ? (
+        <DocumentUpload key={`up-${current?.id ?? "root"}`} householdId={ctx.household.id} folderId={current?.id ?? null} folderName={current?.name} />
       ) : null}
 
       {writable && !q && (current || !folderId) ? (

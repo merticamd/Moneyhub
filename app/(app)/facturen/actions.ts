@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { isUuid, READ_ONLY_ERROR, writeContext, type ActionResult } from "@/lib/actions";
+import { attachToBill, uploadFromForm } from "@/lib/data/documents";
 import { generateRecurring } from "@/lib/data/recurring";
 import { periodOf } from "@/lib/dates";
 import { isChecked, parseBillInput, parseRecurringInput, type FieldErrors } from "@/lib/forms";
@@ -27,6 +28,8 @@ export async function saveBill(_prev: BillFormState, formData: FormData): Promis
 
   const supabase = await createClient();
   const id = values.id || null;
+  // een gescand bestand (enkel bij een nieuwe factuur)
+  const upload = id ? null : uploadFromForm(values, hid);
   if (id && !isUuid(id)) return { error: "Onbekende factuur.", values };
 
   let existingRecurringId: string | null = null;
@@ -108,13 +111,14 @@ export async function saveBill(_prev: BillFormState, formData: FormData): Promis
     if (tplErr || !tpl) return { error: SAVE_ERROR, values };
 
     const linked = { ...row, recurring_id: tpl.id, amount_is_estimate: rec.data.amount_is_estimate };
-    const { error } = id
-      ? await supabase.from("bills").update(linked).eq("id", id).eq("household_id", hid)
-      : await supabase.from("bills").insert({ ...linked, household_id: hid });
-    if (error) {
+    const { data: saved, error } = id
+      ? await supabase.from("bills").update(linked).eq("id", id).eq("household_id", hid).select("id").maybeSingle()
+      : await supabase.from("bills").insert({ ...linked, household_id: hid }).select("id").single();
+    if (error || !saved) {
       await supabase.from("recurring_bills").delete().eq("id", tpl.id).eq("household_id", hid);
       return { error: SAVE_ERROR, values };
     }
+    if (upload) await attachToBill(supabase, hid, saved.id, row.name, upload);
     await generateRecurring(supabase, hid);
     return done(row.due_date);
   }
@@ -124,8 +128,9 @@ export async function saveBill(_prev: BillFormState, formData: FormData): Promis
     const { data, error } = await supabase.from("bills").update(row).eq("id", id).eq("household_id", hid).select("id");
     if (error || !data?.length) return { error: SAVE_ERROR, values };
   } else {
-    const { error } = await supabase.from("bills").insert({ ...row, household_id: hid });
-    if (error) return { error: SAVE_ERROR, values };
+    const { data: saved, error } = await supabase.from("bills").insert({ ...row, household_id: hid }).select("id").single();
+    if (error || !saved) return { error: SAVE_ERROR, values };
+    if (upload) await attachToBill(supabase, hid, saved.id, row.name, upload);
   }
   return done(row.due_date);
 }

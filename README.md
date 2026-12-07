@@ -57,6 +57,7 @@ RLS_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres npx vit
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
    - `SUPABASE_SECRET_KEY` (pas nodig vanaf de cron-routes; nooit in de browser of in git)
+   - `ANTHROPIC_API_KEY` (optioneel): facturen scannen. Zonder sleutel wordt het bestand wel bewaard, maar vul je de velden zelf in. Aanmaken op console.anthropic.com → API Keys.
 3. De overige variabelen staan in `.env.example` en komen in latere fases aan bod.
 
 ## Structuur

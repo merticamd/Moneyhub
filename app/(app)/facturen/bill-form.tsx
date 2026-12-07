@@ -78,11 +78,14 @@ export function BillForm({
   writable,
   categories,
   startRecurring = false,
+  attachment,
 }: {
   initial: BillFormValues;
   writable: boolean;
   categories: string[];
   startRecurring?: boolean;
+  /** gescand bestand dat bij het opslaan aan de nieuwe factuur gekoppeld wordt */
+  attachment?: { path: string; mime: string; name: string; size: number };
 }) {
   const [state, action, pending] = useActionState<BillFormState, FormData>(saveBill, {});
   const v = { frequency: "", day_of_month: "", end_date: "", scope: "", ...initial, ...state.values };
@@ -102,6 +105,14 @@ export function BillForm({
     <div className="flex flex-col gap-4">
       <form action={action} className="flex flex-col gap-4" key={key}>
         {initial.id ? <input type="hidden" name="id" value={initial.id} /> : null}
+        {attachment ? (
+          <>
+            <input type="hidden" name="attachment_path" value={attachment.path} />
+            <input type="hidden" name="attachment_mime" value={attachment.mime} />
+            <input type="hidden" name="attachment_name" value={attachment.name} />
+            <input type="hidden" name="attachment_size" value={attachment.size} />
+          </>
+        ) : null}
         <fieldset disabled={!writable || pending} className="flex flex-col gap-4">
           <Field id="name" label="Naam" error={e.name}>
             <Input

@@ -14,6 +14,7 @@ import { centsToInput, toCents } from "@/lib/money";
 import { FREQUENCY_LABELS } from "@/lib/recurring";
 import { createClient } from "@/lib/supabase/server";
 import type { Frequency } from "@/lib/types";
+import { BillAttachments } from "../bill-attachments";
 import { BillForm } from "../bill-form";
 
 export const metadata: Metadata = { title: "Factuur" };
@@ -25,9 +26,15 @@ async function EditBill({ params }: { params: PageProps<"/facturen/[id]">["param
   if (!bill) notFound();
   const st = dueStatus(bill, todayInBrussels());
 
+  const supabase = await createClient();
+  const { data: attachments } = await supabase
+    .from("documents")
+    .select("id, title, file_name, mime_type")
+    .eq("bill_id", bill.id)
+    .order("created_at");
+
   let recurring: { id: string; label: string } | null = null;
   if (bill.recurring_id) {
-    const supabase = await createClient();
     const { data: t } = await supabase
       .from("recurring_bills")
       .select("id, frequency, day_of_month, active")
@@ -66,6 +73,12 @@ async function EditBill({ params }: { params: PageProps<"/facturen/[id]">["param
           via_visa: bill.via_visa,
           recurring,
         }}
+      />
+      <BillAttachments
+        billId={bill.id}
+        householdId={ctx.household.id}
+        attachments={attachments ?? []}
+        writable={canWrite(ctx.household.role)}
       />
     </>
   );
