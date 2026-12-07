@@ -1,0 +1,61 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+
+import { DueBadge } from "@/components/due-badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { isUuid } from "@/lib/actions";
+import { getBill } from "@/lib/data/queries";
+import { formatDate, todayInBrussels } from "@/lib/dates";
+import { dueStatus } from "@/lib/due";
+import { canWrite } from "@/lib/household";
+import { centsToInput, toCents } from "@/lib/money";
+import { BillForm } from "../bill-form";
+
+export const metadata: Metadata = { title: "Factuur" };
+
+async function EditBill({ params }: { params: PageProps<"/facturen/[id]">["params"] }) {
+  const { id } = await params;
+  if (!isUuid(id)) notFound();
+  const { ctx, bill } = await getBill(id);
+  if (!bill) notFound();
+  const st = dueStatus(bill, todayInBrussels());
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2 pt-2">
+        <h1 className="min-w-0 flex-1 truncate text-2xl font-semibold">{bill.name}</h1>
+        <DueBadge kind={st.kind} label={st.label} />
+      </div>
+      {bill.status === "paid" && bill.paid_at ? (
+        <p className="text-muted-foreground -mt-2 text-sm">
+          Betaald op {formatDate(bill.paid_at.slice(0, 10))}
+        </p>
+      ) : null}
+      <BillForm
+        writable={canWrite(ctx.household.role)}
+        initial={{
+          id: bill.id,
+          name: bill.name,
+          amount: centsToInput(toCents(bill.amount)),
+          due_date: bill.due_date,
+          invoice_date: bill.invoice_date ?? "",
+          category: bill.category,
+          structured_ref: bill.structured_ref ?? "",
+          iban: bill.iban ?? "",
+          note: bill.note ?? "",
+        }}
+      />
+    </>
+  );
+}
+
+export default function BillPage({ params }: PageProps<"/facturen/[id]">) {
+  return (
+    <div className="flex flex-col gap-4">
+      <Suspense fallback={<Skeleton className="mt-2 h-[560px] w-full rounded-2xl" />}>
+        <EditBill params={params} />
+      </Suspense>
+    </div>
+  );
+}

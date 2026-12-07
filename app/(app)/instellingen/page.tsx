@@ -1,4 +1,5 @@
-import { LogOut } from "lucide-react";
+import { KeyRound, LogOut } from "lucide-react";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -30,6 +31,12 @@ async function AccountSettings() {
             label="Je naam"
             defaultValue={ctx.displayName ?? ""}
           />
+          <Button asChild variant="outline" className="mt-4 w-full">
+            <Link href="/wachtwoord-instellen">
+              <KeyRound />
+              Wachtwoord wijzigen
+            </Link>
+          </Button>
         </CardContent>
       </Card>
 
@@ -64,7 +71,7 @@ function AccountSkeleton() {
 export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Instellingen</h1>
+      <h1 className="pt-2 text-2xl font-semibold">Instellingen</h1>
 
       <Suspense fallback={<AccountSkeleton />}>
         <AccountSettings />

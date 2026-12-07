@@ -33,7 +33,6 @@ export type Database = {
           note: string | null
           status: string
           paid_at: string | null
-          document_path: string | null
           recurring_id: string | null
           period: string
         }
@@ -54,7 +53,6 @@ export type Database = {
           note?: string | null
           status?: string
           paid_at?: string | null
-          document_path?: string | null
           recurring_id?: string | null
           period?: never
         }
@@ -75,7 +73,6 @@ export type Database = {
           note?: string | null
           status?: string
           paid_at?: string | null
-          document_path?: string | null
           recurring_id?: string | null
           period?: never
         }
@@ -128,6 +125,149 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "households"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      document_folders: {
+        Row: {
+          id: string
+          household_id: string
+          created_by: string | null
+          created_at: string
+          updated_at: string
+          parent_id: string | null
+          name: string
+          kind: string
+          is_system: boolean
+          sort_order: number
+        }
+        Insert: {
+          id?: string
+          household_id: string
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+          parent_id?: string | null
+          name: string
+          kind?: string
+          is_system?: boolean
+          sort_order?: number
+        }
+        Update: {
+          id?: string
+          household_id?: string
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+          parent_id?: string | null
+          name?: string
+          kind?: string
+          is_system?: boolean
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_folders_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_folders_parent_id_household_id_fkey"
+            columns: ["parent_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "document_folders"
+            referencedColumns: ["id", "household_id"]
+          },
+        ]
+      }
+      documents: {
+        Row: {
+          id: string
+          household_id: string
+          created_by: string | null
+          created_at: string
+          updated_at: string
+          title: string
+          kind: string
+          folder_id: string | null
+          document_date: string | null
+          valid_until: string | null
+          note: string | null
+          file_path: string
+          file_name: string | null
+          mime_type: string | null
+          size_bytes: number | null
+          bill_id: string | null
+          income_id: string | null
+        }
+        Insert: {
+          id?: string
+          household_id: string
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+          title: string
+          kind?: string
+          folder_id?: string | null
+          document_date?: string | null
+          valid_until?: string | null
+          note?: string | null
+          file_path: string
+          file_name?: string | null
+          mime_type?: string | null
+          size_bytes?: number | null
+          bill_id?: string | null
+          income_id?: string | null
+        }
+        Update: {
+          id?: string
+          household_id?: string
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+          title?: string
+          kind?: string
+          folder_id?: string | null
+          document_date?: string | null
+          valid_until?: string | null
+          note?: string | null
+          file_path?: string
+          file_name?: string | null
+          mime_type?: string | null
+          size_bytes?: number | null
+          bill_id?: string | null
+          income_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documents_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_folder_id_household_id_fkey"
+            columns: ["folder_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "document_folders"
+            referencedColumns: ["id", "household_id"]
+          },
+          {
+            foreignKeyName: "documents_bill_id_household_id_fkey"
+            columns: ["bill_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id", "household_id"]
+          },
+          {
+            foreignKeyName: "documents_income_id_household_id_fkey"
+            columns: ["income_id", "household_id"]
+            isOneToOne: false
+            referencedRelation: "income"
+            referencedColumns: ["id", "household_id"]
           },
         ]
       }

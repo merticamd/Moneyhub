@@ -26,7 +26,7 @@ npm run dev                   # http://localhost:3000
 
 ```bash
 npx supabase start
-RLS_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres npx vitest run --config vitest.rls.config.ts
+RLS_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres npx vitest run --config vitest.rls.config.mts
 ```
 
 ## Supabase instellen (eenmalig)

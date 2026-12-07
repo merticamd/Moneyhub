@@ -50,7 +50,7 @@ let householdA: string;
 let householdB: string;
 const ids: Record<string, string> = {};
 
-const householdTables = ["recurring_bills", "bills", "recurring_income", "income", "month_settings"] as const;
+const householdTables = ["recurring_bills", "bills", "recurring_income", "income", "month_settings", "document_folders", "documents"] as const;
 
 beforeAll(async () => {
   await db.connect();
@@ -103,6 +103,21 @@ beforeAll(async () => {
     `insert into push_subscriptions (platform, endpoint, keys) values ('web', 'https://push.example/a', '{"p256dh":"x","auth":"y"}') returning id`,
     [],
   );
+  ids.folder_root = (
+    await db.query("select id from document_folders where household_id = $1 and name = 'Auto'", [householdA])
+  ).rows[0].id;
+  ids.document_folders = await q(
+    `insert into document_folders (household_id, parent_id, name) values ($1, $2, 'Onderhoud') returning id`,
+    [householdA, ids.folder_root],
+  );
+  ids.documents = await q(
+    `insert into documents (household_id, title, folder_id, file_path) values ($1, 'Onderhoud 60.000 km', $2, $3) returning id`,
+    [householdA, ids.document_folders, `${householdA}/${randomUUID()}.pdf`],
+  );
+  ids.invoice_doc = await q(
+    `insert into documents (household_id, title, kind, bill_id, file_path) values ($1, 'Factuur huur', 'invoice', $2, $3) returning id`,
+    [householdA, ids.bills, `${householdA}/${randomUUID()}.pdf`],
+  );
   await db.query(
     `insert into storage.objects (bucket_id, name) values ('documents', $1)`,
     [`${householdA}/${randomUUID()}.pdf`],
@@ -152,7 +167,8 @@ describe("gebruiker A ziet zijn eigen gegevens", () => {
 
 describe("gebruiker B ziet niets van huishouden A", () => {
   it.each([...householdTables, "calendar_feeds", "push_subscriptions"])("%s: niet leesbaar", async (table) => {
-    expect(await rowCount(userB, `select 1 from ${table}`)).toBe(0);
+    expect(await rowCount(userB, `select 1 from ${table} where id = $1`, [ids[table]])).toBe(0);
+    if (table !== "document_folders") expect(await rowCount(userB, `select 1 from ${table}`)).toBe(0);
   });
 
   it("huishouden, leden, uitnodigingen en profiel van A zijn onzichtbaar", async () => {
@@ -180,7 +196,14 @@ describe("gebruiker B ziet niets van huishouden A", () => {
 
 describe("gebruiker B kan niets wijzigen bij huishouden A", () => {
   it.each(householdTables)("%s: update en delete raken 0 rijen", async (table) => {
-    const col = table === "month_settings" ? "start_balance = 0" : "amount = 0";
+    const col =
+      table === "month_settings"
+        ? "start_balance = 0"
+        : table === "document_folders"
+          ? "name = 'x'"
+          : table === "documents"
+            ? "title = 'x'"
+            : "amount = 0";
     expect(await rowCount(userB, `update ${table} set ${col} where id = $1`, [ids[table]])).toBe(0);
     expect(await rowCount(userB, `delete from ${table} where id = $1`, [ids[table]])).toBe(0);
   });
@@ -270,6 +293,107 @@ describe("gebruiker B kan niets wijzigen bij huishouden A", () => {
       "insert into push_subscriptions (user_id, platform, endpoint, keys) values ($1, 'web', 'https://push.example/b', '{}')",
       [userA],
     );
+  });
+});
+
+describe("archief: mappen en documenten", () => {
+  it("registratie maakt de standaardmappen aan, met Loonfiches als systeemmap", async () => {
+    const res = await as(userB, (c) =>
+      c.query("select name, is_system from document_folders where parent_id is null order by sort_order"),
+    );
+    expect(res.rows).toEqual([
+      { name: "Loonfiches", is_system: true },
+      { name: "Verzekeringen", is_system: false },
+      { name: "Auto", is_system: false },
+      { name: "Wonen", is_system: false },
+      { name: "Garanties", is_system: false },
+      { name: "Belastingen", is_system: false },
+    ]);
+  });
+
+  it("B ziet de mappen en documenten van A niet", async () => {
+    expect(await rowCount(userB, "select 1 from document_folders where household_id = $1", [householdA])).toBe(0);
+    expect(await rowCount(userB, "select 1 from documents")).toBe(0);
+  });
+
+  it("B kan geen map of document aanmaken in huishouden A", async () => {
+    await expectDenied(userB, "insert into document_folders (household_id, name) values ($1, 'x')", [householdA]);
+    await expectDenied(userB, "insert into documents (household_id, title, file_path) values ($1, 'x', $2)", [
+      householdA,
+      `${householdA}/x.pdf`,
+    ]);
+  });
+
+  it("B kan geen submap maken onder een map van A, en geen document erin leggen", async () => {
+    await expect(
+      as(userB, (c) =>
+        c.query("insert into document_folders (household_id, parent_id, name) values ($1, $2, 'x')", [
+          householdB,
+          ids.folder_root,
+        ]),
+      ),
+    ).rejects.toThrow(/foreign key/);
+    await expect(
+      as(userB, (c) =>
+        c.query("insert into documents (household_id, title, folder_id, file_path) values ($1, 'x', $2, $3)", [
+          householdB,
+          ids.document_folders,
+          `${householdB}/x.pdf`,
+        ]),
+      ),
+    ).rejects.toThrow(/foreign key/);
+  });
+
+  it("document-pad moet in de map van het eigen huishouden liggen", async () => {
+    await expect(
+      as(userB, (c) =>
+        c.query("insert into documents (household_id, title, file_path) values ($1, 'x', $2)", [
+          householdB,
+          `${householdA}/gestolen.pdf`,
+        ]),
+      ),
+    ).rejects.toThrow(/check constraint/);
+  });
+
+  it("de systeemmap Loonfiches kan niet verwijderd of omgevormd worden", async () => {
+    expect(await rowCount(userA, "delete from document_folders where household_id = $1 and is_system", [householdA])).toBe(0);
+    await expect(
+      as(userA, (c) => c.query("update document_folders set is_system = false where household_id = $1 and is_system", [householdA])),
+    ).rejects.toThrow(/gewijzigd/);
+  });
+
+  it("een gewone map kan geen systeemmap worden aangemaakt", async () => {
+    await expectDenied(userA, "insert into document_folders (household_id, name, is_system) values ($1, 'Nep', true)", [householdA]);
+  });
+
+  it("een map kan niet in een eigen submap geplaatst worden", async () => {
+    await expect(
+      as(userA, (c) => c.query("update document_folders set parent_id = $1 where id = $2", [ids.document_folders, ids.folder_root])),
+    ).rejects.toThrow(/eigen submap/);
+  });
+
+  it("een map met documenten kan niet verwijderd worden", async () => {
+    await expect(
+      as(userA, (c) => c.query("delete from document_folders where id = $1", [ids.folder_root])),
+    ).rejects.toThrow(/foreign key/);
+  });
+
+  it("dubbele mapnaam op dezelfde plek wordt geweigerd", async () => {
+    await expect(
+      as(userA, (c) => c.query("insert into document_folders (household_id, name) values ($1, ' auto ')", [householdA])),
+    ).rejects.toThrow(/duplicate key/);
+  });
+
+  it("factuurdocumenten zitten niet in een map", async () => {
+    await expect(
+      as(userA, (c) =>
+        c.query("insert into documents (household_id, title, kind, folder_id, file_path) values ($1, 'x', 'invoice', $2, $3)", [
+          householdA,
+          ids.document_folders,
+          `${householdA}/x.pdf`,
+        ]),
+      ),
+    ).rejects.toThrow(/check constraint/);
   });
 });
 

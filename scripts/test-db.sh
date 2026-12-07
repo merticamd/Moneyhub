@@ -4,7 +4,7 @@
 #
 # Gebruik: npm run test:rls
 # Tegen een lokale Supabase (supabase start) i.p.v. deze stub:
-#   RLS_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres npx vitest run --config vitest.rls.config.ts
+#   RLS_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres npx vitest run --config vitest.rls.config.mts
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -16,18 +16,18 @@ PORT="${PGTEST_PORT:-54329}"
 DATA="$(mktemp -d)"
 SOCK="$(mktemp -d)"
 
-cleanup() {
-  "${PG_BIN}/pg_ctl" -D "${DATA}" -m immediate stop >/dev/null 2>&1 || true
-  rm -rf "${DATA}" "${SOCK}"
-}
-trap cleanup EXIT
-
-# initdb weigert als root te draaien; gebruik dan de postgres-gebruiker
+# initdb/pg_ctl weigeren als root te draaien; gebruik dan de postgres-gebruiker
 RUN=()
 if [[ "$(id -u)" == "0" ]]; then
   chown postgres "${DATA}" "${SOCK}"
   RUN=(runuser -u postgres --)
 fi
+
+cleanup() {
+  "${RUN[@]}" "${PG_BIN}/pg_ctl" -D "${DATA}" -m immediate stop >/dev/null 2>&1 || true
+  rm -rf "${DATA}" "${SOCK}"
+}
+trap cleanup EXIT
 
 "${RUN[@]}" "${PG_BIN}/initdb" -D "${DATA}" -U postgres -A trust >/dev/null
 "${RUN[@]}" "${PG_BIN}/pg_ctl" -D "${DATA}" -o "-p ${PORT} -k ${SOCK} -c listen_addresses=127.0.0.1" -w start >/dev/null
@@ -46,5 +46,5 @@ if [[ "${1:-}" == "--shell" ]]; then
   "${PSQL[@]}"
 else
   cd "${ROOT}"
-  npx vitest run --config vitest.rls.config.ts
+  npx vitest run --config vitest.rls.config.mts
 fi
