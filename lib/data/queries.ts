@@ -1,12 +1,13 @@
 import "server-only";
 
-import { addDays, periodRange, todayInBrussels } from "@/lib/dates";
+import { addDays, currentPeriod, periodRange, todayInBrussels } from "@/lib/dates";
 import { SOON_DAYS } from "@/lib/due";
 import { requireSessionContext } from "@/lib/household";
 import { createClient } from "@/lib/supabase/server";
+import { ensureRecurring } from "./recurring";
 
 export const BILL_COLUMNS =
-  "id, name, amount, amount_is_estimate, due_date, invoice_date, category, structured_ref, iban, note, status, paid_at, recurring_id, period";
+  "id, name, amount, amount_is_estimate, due_date, invoice_date, category, structured_ref, iban, note, status, paid_at, recurring_id, period, via_visa";
 
 export type BillRow = {
   id: string;
@@ -23,6 +24,7 @@ export type BillRow = {
   paid_at: string | null;
   recurring_id: string | null;
   period: string;
+  via_visa: boolean;
 };
 
 export type IncomeRow = { id: string; description: string; amount: number; received_on: string; recurring_id: string | null };
@@ -35,6 +37,7 @@ async function ctxAndClient() {
 
 /** Alles voor het maandoverzicht. */
 export async function getMonthData(period: string) {
+  await ensureRecurring();
   const { ctx, supabase } = await ctxAndClient();
   const hid = ctx.household.id;
   const today = todayInBrussels();
@@ -104,17 +107,19 @@ export async function getIncome(id: string) {
 }
 
 /** Facturen voor het archief: nieuwste eerst, optioneel zoeken en filteren. */
-export async function getArchiveBills(opts: { q?: string; status?: "open" | "paid" }) {
+export async function getArchiveBills(opts: { q?: string; status?: "open" | "paid" | "visa" }) {
   const { ctx, supabase } = await ctxAndClient();
   let query = supabase
     .from("bills")
     .select(`${BILL_COLUMNS}, documents(id, mime_type)`)
     .eq("household_id", ctx.household.id)
+    .lte("period", currentPeriod()) // toekomstige vaste kosten staan in de kalender
     .order("due_date", { ascending: false })
     .order("name")
     .limit(500);
   if (opts.q) query = query.ilike("name", `%${escapeLike(opts.q)}%`);
-  if (opts.status) query = query.eq("status", opts.status);
+  if (opts.status === "visa") query = query.eq("via_visa", true);
+  else if (opts.status) query = query.eq("status", opts.status);
   const { data, error } = await query;
   if (error) throw error;
   return {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseBillInput, parseFolderName, parseIncomeInput, parseOptionalAmount } from "./forms";
+import { parseBillInput, parseFolderName, parseIncomeInput, parseOptionalAmount, parseRecurringInput } from "./forms";
 
 const valid = {
   name: " Elektriciteit & gas ",
@@ -27,6 +27,7 @@ describe("parseBillInput", () => {
       structured_ref: "+++090/9337/55493+++",
       iban: "BE71 0961 2345 6769",
       note: null,
+      via_visa: false,
     });
     expect(r.warnings).toEqual({});
   });
@@ -80,5 +81,43 @@ describe("kleine helpers", () => {
     expect(parseFolderName("  Auto   onderhoud ")).toEqual({ ok: true, name: "Auto onderhoud" });
     expect(parseFolderName("")).toMatchObject({ ok: false });
     expect(parseFolderName("a/b")).toMatchObject({ ok: false });
+  });
+});
+
+describe("Visa en terugkerend", () => {
+  it("leest het Visa-vinkje", () => {
+    const base = { name: "Fnac", amount: "40", due_date: "2026-12-01" };
+    const yes = parseBillInput({ ...base, via_visa: "on" });
+    const no = parseBillInput(base);
+    expect(yes.ok && yes.data.via_visa).toBe(true);
+    expect(no.ok && no.data.via_visa).toBe(false);
+  });
+
+  it("standaard dag en start uit de vervaldatum", () => {
+    const r = parseRecurringInput({}, "2026-12-13");
+    expect(r).toEqual({
+      ok: true,
+      data: { frequency: "monthly", day_of_month: 13, start_period: "2026-12", end_period: null, amount_is_estimate: false },
+    });
+  });
+
+  it("frequentie, dag, einddatum en schatting", () => {
+    const r = parseRecurringInput(
+      { frequency: "quarterly", day_of_month: "31", end_date: "2029-08-05", amount_is_estimate: "on" },
+      "2026-12-10",
+    );
+    expect(r.ok && r.data).toEqual({
+      frequency: "quarterly",
+      day_of_month: 31,
+      start_period: "2026-12",
+      end_period: "2029-08",
+      amount_is_estimate: true,
+    });
+  });
+
+  it("weigert foute waarden", () => {
+    const r = parseRecurringInput({ frequency: "wekelijks", day_of_month: "40", end_date: "2026-01-01" }, "2026-12-10");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(Object.keys(r.errors).sort()).toEqual(["day_of_month", "end_date", "frequency"]);
   });
 });

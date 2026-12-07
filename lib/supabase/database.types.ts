@@ -25,6 +25,7 @@ export type Database = {
           name: string
           amount: number
           amount_is_estimate: boolean
+          via_visa: boolean
           due_date: string
           invoice_date: string | null
           category: string
@@ -45,6 +46,7 @@ export type Database = {
           name: string
           amount: number
           amount_is_estimate?: boolean
+          via_visa?: boolean
           due_date: string
           invoice_date?: string | null
           category?: string
@@ -65,6 +67,7 @@ export type Database = {
           name?: string
           amount?: number
           amount_is_estimate?: boolean
+          via_visa?: boolean
           due_date?: string
           invoice_date?: string | null
           category?: string
@@ -536,6 +539,7 @@ export type Database = {
           name: string
           amount: number
           amount_is_estimate: boolean
+          via_visa: boolean
           frequency: string
           day_of_month: number
           category: string
@@ -555,6 +559,7 @@ export type Database = {
           name: string
           amount: number
           amount_is_estimate?: boolean
+          via_visa?: boolean
           frequency?: string
           day_of_month: number
           category?: string
@@ -574,6 +579,7 @@ export type Database = {
           name?: string
           amount?: number
           amount_is_estimate?: boolean
+          via_visa?: boolean
           frequency?: string
           day_of_month?: number
           category?: string
@@ -711,6 +717,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ical_feed: {
+        Args: { p_token: string }
+        Returns: {
+          id: string
+          name: string
+          amount: number
+          due_date: string
+          structured_ref: string | null
+          is_recurring: boolean
+          household_name: string
+        }[]
+      }
       is_household_member: {
         Args: { hid: string; min_role?: string }
         Returns: boolean

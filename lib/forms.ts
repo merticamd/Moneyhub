@@ -1,7 +1,7 @@
 import { formatIban, formatStructuredRef, isValidIban, isValidStructuredRef, normalizeIban } from "./belgian";
-import { parseDate } from "./dates";
+import { isValidPeriod, parseDate, periodOf } from "./dates";
 import { centsToDecimal, parseAmount } from "./money";
-import { CATEGORIES, type Category } from "./types";
+import { CATEGORIES, FREQUENCIES, type Category, type Frequency } from "./types";
 
 export type FieldErrors = Record<string, string>;
 
@@ -16,6 +16,7 @@ export type BillInput = {
   structured_ref: string | null;
   iban: string | null;
   note: string | null;
+  via_visa: boolean;
 };
 
 const get = (src: Record<string, unknown>, key: string) => String(src[key] ?? "").trim();
@@ -80,7 +81,56 @@ export function parseBillInput(src: Record<string, unknown>): Result<BillInput> 
       structured_ref,
       iban,
       note: optional(note),
+      via_visa: isChecked(src, "via_visa"),
     },
+  };
+}
+
+/** Checkbox uit een formulier: "on" / "true" / "1". */
+export function isChecked(src: Record<string, unknown>, key: string): boolean {
+  const v = String(src[key] ?? "").toLowerCase();
+  return v === "on" || v === "true" || v === "1";
+}
+
+export type RecurringInput = {
+  frequency: Frequency;
+  day_of_month: number;
+  start_period: string;
+  end_period: string | null;
+  amount_is_estimate: boolean;
+};
+
+/**
+ * Velden van het vinkje "Terugkerende kost". `dueDate` is de (gevalideerde)
+ * vervaldatum van de factuur: daaruit volgen standaard dag en startmaand.
+ */
+export function parseRecurringInput(
+  src: Record<string, unknown>,
+  dueDate: string,
+): { ok: true; data: RecurringInput } | { ok: false; errors: FieldErrors } {
+  const errors: FieldErrors = {};
+  const freqRaw = get(src, "frequency") || "monthly";
+  const frequency = (FREQUENCIES as readonly string[]).includes(freqRaw) ? (freqRaw as Frequency) : null;
+  if (!frequency) errors.frequency = "Kies een frequentie.";
+
+  const dayRaw = get(src, "day_of_month");
+  const day = dayRaw === "" ? Number(dueDate.slice(8, 10)) : Number(dayRaw);
+  if (!Number.isInteger(day) || day < 1 || day > 31) errors.day_of_month = "Kies een dag tussen 1 en 31.";
+
+  const start_period = periodOf(dueDate);
+  const endRaw = get(src, "end_date");
+  let end_period: string | null = null;
+  if (endRaw) {
+    const end = parseDate(endRaw) ?? (isValidPeriod(endRaw) ? `${endRaw}-01` : null);
+    if (!end) errors.end_date = "Kies een geldige einddatum.";
+    else if (periodOf(end) < start_period) errors.end_date = "De einddatum ligt vóór de eerste vervaldag.";
+    else end_period = periodOf(end);
+  }
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    data: { frequency: frequency!, day_of_month: day, start_period, end_period, amount_is_estimate: isChecked(src, "amount_is_estimate") },
   };
 }
 

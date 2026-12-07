@@ -47,7 +47,7 @@ function SearchBox({ tab, q, placeholder, folder }: { tab: string; q: string; pl
 async function InvoicesTab({ sp }: { sp: SP }) {
   const q = stringParam(sp.q);
   const statusRaw = stringParam(sp.status);
-  const status = statusRaw === "open" || statusRaw === "paid" ? statusRaw : undefined;
+  const status = statusRaw === "open" || statusRaw === "paid" || statusRaw === "visa" ? statusRaw : undefined;
   const { bills, today } = await getArchiveBills({ q, status });
 
   const groups = new Map<string, typeof bills>();
@@ -83,7 +83,15 @@ async function InvoicesTab({ sp }: { sp: SP }) {
         {chip("", "Alles")}
         {chip("open", "Open")}
         {chip("paid", "Betaald")}
+        {chip("visa", "Visa")}
       </div>
+      {status === "visa" && bills.length > 0 ? (
+        <p className="bg-card rounded-2xl border p-4 text-sm">
+          Totaal met Visa{q ? ` voor “${q}”` : ""}:{" "}
+          <b className="tabular-nums">{formatEuro(bills.reduce((t, b) => t + toCents(b.amount), 0))}</b> ·{" "}
+          {bills.length === 1 ? "1 kost" : `${bills.length} kosten`}
+        </p>
+      ) : null}
       {bills.length === 0 ? (
         <p className="bg-card text-muted-foreground rounded-2xl border p-6 text-center text-sm">
           {q ? `Geen facturen gevonden voor “${q}”.` : "Nog geen facturen."}

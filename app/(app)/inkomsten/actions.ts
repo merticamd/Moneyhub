@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 
 import { isUuid, READ_ONLY_ERROR, writeContext } from "@/lib/actions";
 import { isValidPeriod, periodOf } from "@/lib/dates";
-import { parseIncomeInput, parseOptionalAmount, type FieldErrors } from "@/lib/forms";
+import { generateRecurring } from "@/lib/data/recurring";
+import { isChecked, parseIncomeInput, parseOptionalAmount, type FieldErrors } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
 
 export type IncomeFormState = { ok?: boolean; errors?: FieldErrors; error?: string; values?: Record<string, string> };
@@ -33,8 +34,26 @@ export async function saveIncome(_prev: IncomeFormState, formData: FormData): Pr
     redirect(`/inkomsten?m=${periodOf(parsed.data.received_on)}&bewaard=1`);
   }
 
-  const { error } = await supabase.from("income").insert({ ...row, household_id: ctx.household.id });
+  let recurring_id: string | null = null;
+  if (isChecked(values, "recurring")) {
+    const { data: tpl, error: tplErr } = await supabase
+      .from("recurring_income")
+      .insert({
+        household_id: ctx.household.id,
+        description: row.description,
+        amount: row.amount,
+        frequency: "monthly",
+        day_of_month: Number(row.received_on.slice(8, 10)),
+        start_period: periodOf(row.received_on),
+      })
+      .select("id")
+      .single();
+    if (tplErr || !tpl) return { error: "Opslaan mislukt. Probeer opnieuw.", values };
+    recurring_id = tpl.id;
+  }
+  const { error } = await supabase.from("income").insert({ ...row, recurring_id, household_id: ctx.household.id });
   if (error) return { error: "Opslaan mislukt. Probeer opnieuw.", values };
+  if (recurring_id) await generateRecurring(supabase, ctx.household.id);
   revalidatePath("/", "layout");
   // Formulier leegmaken, datum behouden
   return { ok: true, values: { received_on: values.received_on ?? "" } };

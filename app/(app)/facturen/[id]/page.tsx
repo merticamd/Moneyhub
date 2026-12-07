@@ -10,6 +10,9 @@ import { formatDate, todayInBrussels } from "@/lib/dates";
 import { dueStatus } from "@/lib/due";
 import { canWrite } from "@/lib/household";
 import { centsToInput, toCents } from "@/lib/money";
+import { FREQUENCY_LABELS } from "@/lib/recurring";
+import { createClient } from "@/lib/supabase/server";
+import type { Frequency } from "@/lib/types";
 import { BillForm } from "../bill-form";
 
 export const metadata: Metadata = { title: "Factuur" };
@@ -20,6 +23,20 @@ async function EditBill({ params }: { params: PageProps<"/facturen/[id]">["param
   const { ctx, bill } = await getBill(id);
   if (!bill) notFound();
   const st = dueStatus(bill, todayInBrussels());
+
+  let recurring: { id: string; label: string } | null = null;
+  if (bill.recurring_id) {
+    const supabase = await createClient();
+    const { data: t } = await supabase
+      .from("recurring_bills")
+      .select("id, frequency, day_of_month, active")
+      .eq("id", bill.recurring_id)
+      .maybeSingle();
+    if (t) {
+      const freq = FREQUENCY_LABELS[t.frequency as Frequency]?.toLowerCase() ?? t.frequency;
+      recurring = { id: t.id, label: `${freq}, op dag ${t.day_of_month}${t.active ? "" : " (gestopt)"}` };
+    }
+  }
 
   return (
     <>
@@ -44,6 +61,8 @@ async function EditBill({ params }: { params: PageProps<"/facturen/[id]">["param
           structured_ref: bill.structured_ref ?? "",
           iban: bill.iban ?? "",
           note: bill.note ?? "",
+          via_visa: bill.via_visa,
+          recurring,
         }}
       />
     </>

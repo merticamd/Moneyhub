@@ -9,13 +9,25 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireSessionContext } from "@/lib/household";
 import { ROLE_LABELS } from "@/lib/types";
+import { createClient } from "@/lib/supabase/server";
 import { renameHousehold, updateDisplayName } from "./actions";
+import { CalendarFeed } from "./calendar-feed";
 import { NameForm } from "./name-form";
 
 export const metadata: Metadata = { title: "Instellingen" };
 
 async function AccountSettings() {
   const ctx = await requireSessionContext();
+  const supabase = await createClient();
+  const { data: feed } = await supabase
+    .from("calendar_feeds")
+    .select("token")
+    .eq("user_id", ctx.user.id)
+    .eq("household_id", ctx.household.id)
+    .is("revoked_at", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
 
   return (
     <>
@@ -53,6 +65,16 @@ async function AccountSettings() {
             defaultValue={ctx.household.name}
             disabled={ctx.household.role !== "owner"}
           />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Agenda-abonnement</CardTitle>
+          <CardDescription>Je facturen in de agenda van je gsm of Google Agenda</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <CalendarFeed initialToken={feed?.token ?? null} />
         </CardContent>
       </Card>
     </>

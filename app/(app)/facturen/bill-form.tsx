@@ -5,12 +5,14 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 
 import { CopyButton } from "@/components/copy-button";
+import { SwitchRow } from "@/components/switch-row";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isValidIban, isValidStructuredRef } from "@/lib/belgian";
-import { CATEGORIES } from "@/lib/types";
+import { FREQUENCY_LABELS } from "@/lib/recurring";
+import { CATEGORIES, FREQUENCIES } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { deleteBill, saveBill, type BillFormState } from "./actions";
 
@@ -24,6 +26,9 @@ export type BillFormValues = {
   structured_ref: string;
   iban: string;
   note: string;
+  via_visa: boolean;
+  /** gekoppeld sjabloon (vaste kost), met korte omschrijving */
+  recurring?: { id: string; label: string } | null;
 };
 
 function refWarning(v: string) {
@@ -67,14 +72,27 @@ function Field({
   );
 }
 
-export function BillForm({ initial, writable }: { initial: BillFormValues; writable: boolean }) {
+export function BillForm({
+  initial,
+  writable,
+  startRecurring = false,
+}: {
+  initial: BillFormValues;
+  writable: boolean;
+  startRecurring?: boolean;
+}) {
   const [state, action, pending] = useActionState<BillFormState, FormData>(saveBill, {});
-  const v = { ...initial, ...state.values };
+  const v = { frequency: "", day_of_month: "", end_date: "", scope: "", ...initial, ...state.values };
   const e = state.errors ?? {};
   const [category, setCategory] = useState(v.category || "Overig");
   const [ref, setRef] = useState(v.structured_ref);
   const [iban, setIban] = useState(v.iban);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [visa, setVisa] = useState(state.values ? state.values.via_visa === "on" : initial.via_visa);
+  const [recurring, setRecurring] = useState(state.values ? state.values.recurring === "on" : startRecurring);
+  const [frequency, setFrequency] = useState(v.frequency || "monthly");
+  const [estimate, setEstimate] = useState(state.values?.amount_is_estimate === "on");
+  const [scope, setScope] = useState(v.scope || "this");
   const key = JSON.stringify(state.values ?? {});
 
   return (
@@ -95,7 +113,7 @@ export function BillForm({ initial, writable }: { initial: BillFormValues; writa
             />
           </Field>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
             <Field id="amount" label="Bedrag (€)" error={e.amount}>
               <Input
                 id="amount"
@@ -167,6 +185,114 @@ export function BillForm({ initial, writable }: { initial: BillFormValues; writa
               {iban.trim() ? <CopyButton value={iban} label="IBAN" /> : null}
             </div>
           </Field>
+
+          <SwitchRow
+            name="via_visa"
+            title="Betaald met Visa"
+            description="Komt in het Visa-overzicht met totaal"
+            checked={visa}
+            onChange={setVisa}
+          />
+
+          {initial.recurring ? (
+            <fieldset className="bg-secondary/60 flex flex-col gap-2 rounded-2xl p-3.5">
+              <legend className="sr-only">Wijziging toepassen op</legend>
+              <p className="text-secondary-foreground text-sm">
+                <b>Vaste kost</b> · {initial.recurring.label}.{" "}
+                <Link href={`/vaste-kosten/${initial.recurring.id}`} className="font-semibold underline underline-offset-2">
+                  Sjabloon bekijken
+                </Link>
+              </p>
+              <input type="hidden" name="scope" value={scope} />
+              {[
+                { key: "this", title: "Alleen deze maand", sub: "Andere maanden blijven zoals ze zijn" },
+                { key: "following", title: "Deze en alle volgende maanden", sub: "Betaalde maanden blijven ongewijzigd" },
+              ].map((o) => (
+                <button
+                  key={o.key}
+                  type="button"
+                  aria-pressed={scope === o.key}
+                  onClick={() => setScope(o.key)}
+                  className={cn(
+                    "min-h-14 rounded-xl border-[1.5px] px-3.5 py-2 text-left",
+                    scope === o.key ? "border-primary bg-card" : "border-input bg-card/60",
+                  )}
+                >
+                  <span className="block text-[15px] font-semibold">{o.title}</span>
+                  <span className="text-muted-foreground block text-[13px]">{o.sub}</span>
+                </button>
+              ))}
+            </fieldset>
+          ) : (
+            <>
+              <SwitchRow
+                name="recurring"
+                title="Terugkerende kost"
+                description="Staat elke periode automatisch in je overzicht en kalender"
+                checked={recurring}
+                onChange={setRecurring}
+              />
+              {recurring ? (
+                <div className="flex flex-col gap-4 rounded-2xl border border-dashed p-3.5">
+                  <fieldset className="flex flex-col gap-2">
+                    <legend className="mb-1.5 text-sm font-semibold">Frequentie</legend>
+                    <input type="hidden" name="frequency" value={frequency} />
+                    <div className="grid grid-cols-2 gap-2">
+                      {FREQUENCIES.map((f) => (
+                        <button
+                          key={f}
+                          type="button"
+                          aria-pressed={frequency === f}
+                          onClick={() => setFrequency(f)}
+                          className={cn(
+                            "h-11 rounded-xl border-[1.5px] text-sm font-medium",
+                            frequency === f ? "border-primary bg-secondary text-secondary-foreground" : "border-input bg-card",
+                          )}
+                        >
+                          {FREQUENCY_LABELS[f]}
+                        </button>
+                      ))}
+                    </div>
+                    {e.frequency ? <p className="text-destructive text-[13px]">{e.frequency}</p> : null}
+                  </fieldset>
+                  <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
+                    <Field id="day_of_month" label="Dag van de maand" error={e.day_of_month} hint="Leeg = dag van de vervaldatum">
+                      <Input id="day_of_month" name="day_of_month" inputMode="numeric" defaultValue={v.day_of_month} placeholder="bv. 13" />
+                    </Field>
+                    <Field id="end_date" label="Einddatum" error={e.end_date} hint="Optioneel, bv. laatste afbetaling">
+                      <Input id="end_date" name="end_date" type="date" defaultValue={v.end_date} />
+                    </Field>
+                  </div>
+                  <fieldset>
+                    <legend className="mb-1.5 text-sm font-semibold">Bedrag</legend>
+                    {estimate ? <input type="hidden" name="amount_is_estimate" value="on" /> : null}
+                    <div className="bg-muted grid grid-cols-2 rounded-xl p-1">
+                      {[
+                        { on: false, label: "Vast" },
+                        { on: true, label: "Variabel (schatting)" },
+                      ].map((o) => (
+                        <button
+                          key={o.label}
+                          type="button"
+                          aria-pressed={estimate === o.on}
+                          onClick={() => setEstimate(o.on)}
+                          className={cn(
+                            "h-10 rounded-[9px] text-sm font-semibold",
+                            estimate === o.on ? "bg-card text-foreground shadow-xs" : "text-muted-foreground",
+                          )}
+                        >
+                          {o.label}
+                        </button>
+                      ))}
+                    </div>
+                    {estimate ? (
+                      <p className="text-muted-foreground mt-1.5 text-xs">Het bedrag wordt als “geschat” getoond tot je het aanpast.</p>
+                    ) : null}
+                  </fieldset>
+                </div>
+              ) : null}
+            </>
+          )}
 
           <Field id="invoice_date" label="Factuurdatum (optioneel)" error={e.invoice_date}>
             <Input id="invoice_date" name="invoice_date" type="date" defaultValue={v.invoice_date} />

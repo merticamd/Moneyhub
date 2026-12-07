@@ -456,3 +456,55 @@ describe("rollen binnen een huishouden", () => {
     expect(await rowCount(userB, "select 1 from bills")).toBe(0);
   });
 });
+
+describe("agenda-abonnement (ical_feed)", () => {
+  const tokenOf = async () =>
+    (await db.query("select token from calendar_feeds where id = $1", [ids.calendar_feeds])).rows[0].token as string;
+
+  it("anoniem met geldig token: enkel open facturen van dat huishouden", async () => {
+    const token = await tokenOf();
+    const rows = await as(null, async (c) => (await c.query("select * from ical_feed($1)", [token])).rows);
+    expect(rows.map((r) => r.name)).toEqual(["Huur december"]);
+  });
+
+  it("betaalde facturen staan er niet in", async () => {
+    const token = await tokenOf();
+    const rows = await as(userA, async (c) => {
+      await c.query("update bills set status = 'paid', paid_at = now() where id = $1", [ids.bills]);
+      return (await c.query("select * from ical_feed($1)", [token])).rows;
+    });
+    expect(rows).toHaveLength(0);
+  });
+
+  it("ongeldig, kort of ingetrokken token geeft niets", async () => {
+    const token = await tokenOf();
+    expect(await rowCount(null, "select * from ical_feed($1)", ["0".repeat(64)])).toBe(0);
+    expect(await rowCount(null, "select * from ical_feed($1)", [""])).toBe(0);
+    const revoked = await as(userA, async (c) => {
+      await c.query("update calendar_feeds set revoked_at = now() where id = $1", [ids.calendar_feeds]);
+      return (await c.query("select * from ical_feed($1)", [token])).rowCount;
+    });
+    expect(revoked).toBe(0);
+  });
+
+  it("B ziet het token van A niet en kan geen feed voor A maken", async () => {
+    expect(await rowCount(userB, "select token from calendar_feeds where id = $1", [ids.calendar_feeds])).toBe(0);
+    await expectDenied(userB, "insert into calendar_feeds (household_id) values ($1)", [householdA]);
+  });
+
+  it("B's eigen feed toont niets van A", async () => {
+    const rows = await as(userB, async (c) => {
+      const t = (await c.query("insert into calendar_feeds (household_id) values ($1) returning token", [householdB])).rows[0].token;
+      return (await c.query("select * from ical_feed($1)", [t])).rows;
+    });
+    expect(rows).toHaveLength(0);
+  });
+});
+
+describe("Visa-markering", () => {
+  it("A kan een factuur als Visa markeren, B niet", async () => {
+    const own = await rowCount(userA, "update bills set via_visa = true where id = $1", [ids.bills]);
+    expect(own).toBe(1);
+    expect(await rowCount(userB, "update bills set via_visa = true where id = $1", [ids.bills])).toBe(0);
+  });
+});

@@ -5,16 +5,21 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { FormError } from "@/components/form-error";
+import { SwitchRow } from "@/components/switch-row";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { deleteIncome, saveIncome, saveStartBalance, type IncomeFormState, type StartBalanceState } from "./actions";
 
-export type IncomeValues = { id?: string; description: string; amount: string; received_on: string };
+export type IncomeValues = { id?: string; description: string; amount: string; received_on: string; recurring?: boolean };
 
 export function IncomeForm({ initial, writable }: { initial: IncomeValues; writable: boolean }) {
   const [state, action, pending] = useActionState<IncomeFormState, FormData>(saveIncome, {});
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // vinkje terug uit na elke bewaarde invoer (nieuwe `state`)
+  const [rec, setRec] = useState<{ for: IncomeFormState; on: boolean }>({ for: state, on: false });
+  const recurring = rec.for === state ? rec.on : !state.ok && state.values?.recurring === "on";
+  const setRecurring = (on: boolean) => setRec({ for: state, on });
   const v = { ...initial, ...state.values };
   const e = state.errors ?? {};
   const first = useRef<HTMLInputElement>(null);
@@ -45,7 +50,7 @@ export function IncomeForm({ initial, writable }: { initial: IncomeValues; writa
             />
             {e.description ? <p className="text-destructive text-[13px]">{e.description}</p> : null}
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="amount">Bedrag (€)</Label>
               <Input
@@ -66,6 +71,21 @@ export function IncomeForm({ initial, writable }: { initial: IncomeValues; writa
               {e.received_on ? <p className="text-destructive text-[13px]">{e.received_on}</p> : null}
             </div>
           </div>
+          {initial.id ? (
+            initial.recurring ? (
+              <p className="text-muted-foreground text-[13px]">
+                Vast inkomen: deze wijziging geldt alleen voor deze maand. Het sjabloon beheer je bij Vaste kosten.
+              </p>
+            ) : null
+          ) : (
+            <SwitchRow
+              name="recurring"
+              title="Elke maand terugkerend"
+              description="Bv. je loon: staat dan elke maand automatisch klaar"
+              checked={recurring}
+              onChange={setRecurring}
+            />
+          )}
           <FormError message={state.error} />
           {writable ? (
             <Button type="submit" disabled={pending}>

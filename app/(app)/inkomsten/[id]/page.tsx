@@ -29,6 +29,7 @@ async function EditIncome({ params }: { params: PageProps<"/inkomsten/[id]">["pa
             description: income.description,
             amount: centsToInput(toCents(income.amount)),
             received_on: income.received_on,
+            recurring: income.recurring_id !== null,
           }}
         />
       </section>
